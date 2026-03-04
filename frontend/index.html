@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Compressor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center">
+    <div class="container max-w-md mx-auto p-6">
+        <h1 class="text-3xl font-bold mb-6 text-center text-blue-400">PDF Compressor</h1>
+        
+        <div id="upload-area" class="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 transition">
+            <input type="file" id="file-input" accept=".pdf" class="hidden">
+            <p class="text-gray-400 mb-2">Drop PDF here or click to browse</p>
+            <p class="text-sm text-gray-500">Max 50MB</p>
+        </div>
+        
+        <div id="progress" class="hidden mt-4">
+            <div class="w-full bg-gray-700 rounded-full h-2">
+                <div class="bg-blue-500 h-2 rounded-full transition-all" style="width: 50%"></div>
+            </div>
+            <p class="text-center text-sm text-gray-400 mt-2" id="status">Uploading...</p>
+        </div>
+        
+        <div id="result" class="hidden mt-4 p-4 bg-green-900/30 border border-green-500 rounded">
+            <p class="font-semibold text-green-400">✓ Compression Complete</p>
+            <div class="text-sm mt-2 text-gray-300">
+                <p>Original: <span id="orig-size" class="text-white"></span></p>
+                <p>Compressed: <span id="new-size" class="text-white"></span></p>
+                <p>Saved: <span id="saved" class="text-green-400 font-bold"></span></p>
+            </div>
+            <a id="download" href="#" target="_blank" class="mt-3 inline-block bg-blue-500 hover:bg-blue-600 px-4 py-2 rounded text-white text-sm font-medium">
+                Download Compressed PDF
+            </a>
+        </div>
+        
+        <div id="error" class="hidden mt-4 p-4 bg-red-900/30 border border-red-500 rounded">
+            <p class="font-semibold text-red-400">✗ Error</p>
+            <p class="text-sm text-gray-300 mt-1" id="error-msg"></p>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "/api";
+        
+        const dropZone = document.getElementById('upload-area');
+        const fileInput = document.getElementById('file-input');
+        const progress = document.getElementById('progress');
+        const result = document.getElementById('result');
+        const error = document.getElementById('error');
+        
+        dropZone.onclick = () => fileInput.click();
+        
+        fileInput.onchange = (e) => {
+            if (e.target.files.length) uploadFile(e.target.files[0]);
+        };
+        
+        async function uploadFile(file) {
+            if (!file.name.endsWith('.pdf')) {
+                alert('Please select a PDF file');
+                return;
+            }
+            
+            progress.classList.remove('hidden');
+            result.classList.add('hidden');
+            error.classList.add('hidden');
+            document.getElementById('status').textContent = "Uploading: " + file.name;
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch(API_URL + '/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                progress.classList.add('hidden');
+                
+                if (response.ok) {
+                    document.getElementById('orig-size').textContent = formatBytes(data.original_size);
+                    document.getElementById('new-size').textContent = formatBytes(data.compressed_size);
+                    document.getElementById('saved').textContent = data.compression_percent + '%';
+                    document.getElementById('download').href = API_URL + '/download/' + data.file_id;
+                    result.classList.remove('hidden');
+                } else {
+                    document.getElementById('error-msg').textContent = data.detail || 'Unknown error';
+                    error.classList.remove('hidden');
+                }
+            } catch (err) {
+                progress.classList.add('hidden');
+                document.getElementById('error-msg').textContent = 'Network error: ' + err.message;
+                error.classList.remove('hidden');
+            }
+        }
+        
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
